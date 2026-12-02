@@ -54,3 +54,35 @@ export const getInitials = (name) => {
         .join('')
         .toUpperCase();
 };
+
+export const ZODIAC_ANIMALS = [
+    'Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake',
+    'Horse', 'Sheep', 'Monkey', 'Rooster', 'Dog', 'Boar',
+];
+
+const ANON_NAME_KEY = 'handover_anon_name';
+
+/**
+ * Get or create a persistent Google Docs-style zodiac anonymous name
+ * @param {Storage|null} storage - Storage object (defaults to localStorage when available)
+ * @returns {string} Anonymous zodiac name (e.g., "Anonymous Dragon")
+ */
+export const getOrCreateAnonName = (storage = typeof localStorage !== 'undefined' ? localStorage : null) => {
+    try {
+        const existing = storage?.getItem?.(ANON_NAME_KEY);
+        if (existing) return existing;
+    } catch {
+        // Ignore storage read errors
+    }
+
+    const animal = ZODIAC_ANIMALS[Math.floor(Math.random() * ZODIAC_ANIMALS.length)];
+    const name = `Anonymous ${animal}`;
+
+    try {
+        storage?.setItem?.(ANON_NAME_KEY, name);
+    } catch {
+        // Ignore storage write errors
+    }
+
+    return name;
+};

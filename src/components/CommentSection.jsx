@@ -7,7 +7,7 @@ import { useToast } from './Toast';
 import { CommentListSkeleton } from './Skeleton';
 import Button from './ui/Button';
 import Badge from './ui/Badge';
-import { getAvatarColor, getInitials } from '../utils/userColor';
+import { getAvatarColor, getInitials, getOrCreateAnonName } from '../utils/userColor';
 
 function cn(...inputs) {
     return twMerge(clsx(inputs));
@@ -63,6 +63,8 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
 
     const [newComment, setNewComment] = useState('');
     const [userName, setUserName] = useState(() => localStorage.getItem('handover_username') || '');
+    const [anonName] = useState(() => getOrCreateAnonName());
+    const effectiveUserName = userName.trim() || anonName;
     const [loading, setLoading] = useState(false);
     const [fetchError, setFetchError] = useState(null);
 
@@ -87,6 +89,7 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
 
     useEffect(() => {
         if (userName) localStorage.setItem('handover_username', userName);
+        else localStorage.removeItem('handover_username');
     }, [userName]);
 
     const [isComposing, setIsComposing] = useState(false);
@@ -105,7 +108,7 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
         const { error } = await supabase.from('comments').insert([{
             project_uuid: projectId,
             ptime: currentTime,
-            user_name: userName || 'Anonymous',
+            user_name: effectiveUserName,
             text: commentText
         }]);
 
@@ -218,7 +221,7 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
                                             {getRelativeTime(comment.created_at)}
                                         </span>
 
-                                        {onDeleteComment && (userName || 'Anonymous') === (comment.user_name || 'Anonymous') && (
+                                        {onDeleteComment && effectiveUserName === (comment.user_name || 'Anonymous') && (
                                             <button
                                                 onClick={() => {
                                                     if (window.confirm('Delete this comment?')) {
@@ -283,11 +286,11 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
                         <span style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>Posting as</span>
                         <input
                             type="text"
-                            placeholder="Your name"
+                            placeholder={anonName}
                             value={userName}
                             onChange={(e) => setUserName(e.target.value)}
                             className="focus:outline-none"
-                            style={{ fontSize: '12px', fontWeight: 500, color: 'var(--foreground)', backgroundColor: 'var(--card)', padding: compact ? '14px 10px' : '4px 10px', borderRadius: '5px', border: '1px solid var(--border)', width: '110px' }}
+                            style={{ fontSize: '12px', fontWeight: 500, color: 'var(--foreground)', backgroundColor: 'var(--card)', padding: compact ? '14px 10px' : '4px 10px', borderRadius: '5px', border: '1px solid var(--border)', width: '140px' }}
                         />
                         <span style={{ fontSize: '10px', color: 'var(--muted-foreground-subtle)', marginLeft: 'auto', opacity: 0.8 }}>
                             <kbd style={{ fontFamily: 'inherit', backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: '3px', padding: '1px 4px', fontSize: '10px' }}>Shift</kbd>
