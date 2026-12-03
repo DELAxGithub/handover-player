@@ -266,6 +266,316 @@ const VideoPlayer = forwardRef(({ url, children, compact, playbackRate: external
     };
 
     const progressPercent = duration ? (currentTime / duration) * 100 : 0;
+    const isDesktopCanvas = !compact && !isFullscreen;
+
+    const videoStage = (
+        <div
+            className="relative w-full overflow-hidden bg-black cursor-pointer"
+            style={isDesktopCanvas
+                ? { position: 'relative', width: '100%', aspectRatio: '16 / 9', backgroundColor: '#000', overflow: 'hidden', cursor: 'pointer' }
+                : { position: 'relative', width: '100%', height: '100%', minHeight: 0, backgroundColor: '#000', overflow: 'hidden', cursor: 'pointer' }}
+            onClick={handleVideoAreaClick}
+        >
+            {src ? (
+                <>
+                    <video
+                        ref={ref}
+                        src={src}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
+                        controls={false}
+                        playsInline
+                        preload="auto"
+                        onTimeUpdate={(e) => {
+                            setCurrentTime(e.target.currentTime);
+                            onTimeUpdate(e.target.currentTime);
+                            if (onDurationChange && e.target.duration) onDurationChange(e.target.duration);
+                        }}
+                        onLoadedMetadata={(e) => {
+                            setDuration(e.target.duration);
+                            if (onDurationChange && e.target.duration) onDurationChange(e.target.duration);
+                        }}
+                        onPlay={() => {
+                            setIsPlaying(true);
+                            if (ref.current) ref.current.playbackRate = playbackRate;
+                        }}
+                        onPause={() => setIsPlaying(false)}
+                        onRateChange={(e) => { if (e.target.playbackRate !== playbackRate) setPlaybackRate(e.target.playbackRate); }}
+                    />
+                    {/* Play/Pause Overlay — centered on video frame */}
+                    {!isPlaying && (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                inset: 0,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                pointerEvents: 'none',
+                                zIndex: 10,
+                            }}
+                        >
+                            <div
+                                style={{
+                                    width: compact ? '52px' : '68px',
+                                    height: compact ? '52px' : '68px',
+                                    borderRadius: '9999px',
+                                    backgroundColor: 'rgba(0,0,0,0.48)',
+                                    backdropFilter: 'blur(6px)',
+                                    color: 'rgba(255,255,255,0.92)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    border: '1px solid rgba(255,255,255,0.16)',
+                                    boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                                }}
+                            >
+                                <Play size={compact ? 24 : 32} fill="currentColor" style={{ marginLeft: '3px' }} />
+                            </div>
+                        </div>
+                    )}
+                    {/* Double-tap skip indicator */}
+                    {doubleTapSide && (
+                        <div className={`absolute top-0 bottom-0 ${doubleTapSide === 'left' ? 'left-0 right-1/2' : 'left-1/2 right-0'} flex items-center justify-center pointer-events-none z-20`}>
+                            <div className="bg-white/20 rounded-full p-4 animate-ping-once">
+                                {doubleTapSide === 'left' ? <RotateCcw size={32} className="text-white" /> : <RotateCw size={32} className="text-white" />}
+                            </div>
+                        </div>
+                    )}
+                    {/* Buffering spinner */}
+                    {isBuffering && isPlaying && !loadError && (
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                            <div className="flex flex-col items-center gap-3">
+                                <div className="w-12 h-12 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+                                <span className="text-white/70 text-sm">Loading...</span>
+                            </div>
+                        </div>
+                    )}
+                    {/* Error overlay with retry */}
+                    {loadError && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-20">
+                            <div className="flex flex-col items-center gap-3 px-6 text-center">
+                                <span className="text-white text-sm">{loadError}</span>
+                                {retryCountRef.current >= 3 && (
+                                    <button
+                                        onClick={() => {
+                                            retryCountRef.current = 0;
+                                            setLoadError(null);
+                                            if (ref?.current) {
+                                                ref.current.load();
+                                                ref.current.play().catch(() => {});
+                                            }
+                                        }}
+                                        className="px-4 py-2 min-h-[44px] bg-primary hover:bg-primary/90 text-primary-foreground text-sm rounded-lg transition-colors"
+                                    >
+                                        Retry
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </>
+            ) : (
+                <div className="text-muted-foreground font-medium flex items-center justify-center h-full">
+                    Enter a Dropbox link to start
+                </div>
+            )}
+        </div>
+    );
+
+    const controlArea = (
+        <div
+            className="w-full z-20 flex flex-col relative flex-shrink-0"
+            style={{ background: '#111113' }}
+        >
+            {/* A. Progress Bar — 3px, hover 5px */}
+            <div className="w-full">
+                <div
+                    ref={progressBarRef}
+                    className="w-full relative cursor-pointer group/progress flex items-center"
+                    style={{ height: isDesktopCanvas ? '4px' : '3px', background: 'rgba(255,255,255,0.12)', transition: 'height 0.15s ease' }}
+                    onMouseDown={handleProgressMouseDown}
+                    onTouchStart={handleProgressTouchStart}
+                    onTouchMove={handleProgressTouchMove}
+                    onTouchEnd={handleProgressTouchEnd}
+                >
+                    <div
+                        className="absolute h-full"
+                        style={{ width: `${progressPercent}%`, background: 'var(--primary)' }}
+                    ></div>
+                    <div
+                        className="absolute bg-white rounded-full shadow-md top-1/2 transition-transform duration-100 opacity-0 group-hover/progress:opacity-100"
+                        style={{ left: `${progressPercent}%`, transform: 'translate(-50%, -50%)', width: '11px', height: '11px' }}
+                    ></div>
+                </div>
+            </div>
+
+            {/* B. Controls Row */}
+            <div className="w-full flex items-center" style={{ padding: compact ? '8px 8px' : '8px 18px', gap: compact ? '6px' : '12px' }}>
+                {/* Left: Playback controls + Time */}
+                <div className="flex items-center" style={{ gap: '6px' }}>
+                    <button
+                        onClick={togglePlay}
+                        className="flex items-center justify-center shrink-0"
+                        title={isPlaying ? "Pause" : "Play"}
+                        style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'white', fontSize: '18px', cursor: 'pointer' }}
+                    >
+                        {isPlaying ? (
+                            <Pause size={18} fill="currentColor" strokeWidth={0} />
+                        ) : (
+                            <Play size={18} className="ml-0.5" fill="currentColor" strokeWidth={0} />
+                        )}
+                    </button>
+
+                    <button
+                        onClick={handleJumpBack}
+                        className={`${compact ? 'hidden' : 'flex'} items-center justify-center`}
+                        title="Rewind 5s"
+                        style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer' }}
+                    >
+                        <RotateCcw size={16} strokeWidth={2} />
+                    </button>
+
+                    <button
+                        onClick={handleJumpForward}
+                        className={`${compact ? 'hidden' : 'flex'} items-center justify-center`}
+                        title="Forward 5s"
+                        style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer' }}
+                    >
+                        <RotateCw size={16} strokeWidth={2} />
+                    </button>
+
+                    <div className="select-none tabular-nums" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', letterSpacing: '0.3px', marginLeft: '4px' }}>
+                        <span style={{ color: 'rgba(255,255,255,0.9)' }}>{formatTime(currentTime)}</span> / {formatTime(duration)}
+                    </div>
+                </div>
+
+                {/* Center: spacer (desktop canvas renders Timeline below) or Timeline (fullscreen) */}
+                {!isDesktopCanvas && !compact && children ? (
+                    <div className="flex-1 min-w-0 mx-1 sm:mx-3">
+                        {children}
+                    </div>
+                ) : (
+                    <div className="flex-1" />
+                )}
+
+                {/* Right: Speed, Volume, Fullscreen */}
+                <div className="flex items-center" style={{ gap: '6px' }}>
+                    <div className="flex items-center">
+                        {[1.0, 1.5, 2.0].map((rate) => (
+                            <button
+                                key={rate}
+                                aria-label={`Playback speed ${rate}x`}
+                                onClick={() => handleRateChange(rate)}
+                                style={{ background: Math.abs(playbackRate - rate) < 0.1 ? 'rgba(255,255,255,0.14)' : 'none', color: Math.abs(playbackRate - rate) < 0.1 ? 'white' : 'rgba(255,255,255,0.45)', border: 'none', fontSize: '12px', fontWeight: 600, padding: compact ? '0 6px' : '4px 8px', minWidth: compact ? '44px' : undefined, minHeight: compact ? '44px' : undefined, borderRadius: '4px', cursor: 'pointer' }}
+                            >
+                                {rate}x
+                            </button>
+                        ))}
+                    </div>
+
+                    {!compact && (
+                        <button
+                            onClick={toggleMute}
+                            className="flex items-center justify-center"
+                            title={isMuted ? "Unmute" : "Mute"}
+                            style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer' }}
+                        >
+                            {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                        </button>
+                    )}
+
+                    <button
+                        onClick={toggleFullscreen}
+                        className="flex items-center justify-center"
+                        title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                        style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer' }}
+                    >
+                        {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+
+    if (isDesktopCanvas) {
+        return (
+            <div
+                ref={containerRef}
+                data-player-root
+                className="select-none group font-sans relative"
+                style={{
+                    backgroundColor: '#f4f4f6',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    padding: '20px 24px',
+                    width: '100%',
+                    height: '100%',
+                    overflowY: 'auto',
+                }}
+            >
+                <div
+                    style={{
+                        width: '100%',
+                        maxWidth: 'min(100%, calc((100dvh - 270px) * 16 / 9))',
+                        minWidth: '320px',
+                        margin: 'auto 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                    }}
+                >
+                    {/* Card 1: 16:9 video + attached control bar */}
+                    <div
+                        style={{
+                            borderRadius: '12px',
+                            overflow: 'hidden',
+                            backgroundColor: '#111113',
+                            border: '1px solid rgba(0,0,0,0.08)',
+                            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                        }}
+                    >
+                        {videoStage}
+                        {controlArea}
+                    </div>
+
+                    {/* Card 2: Dedicated comment marker timeline */}
+                    {children && (
+                        <div
+                            style={{
+                                backgroundColor: '#ffffff',
+                                border: '1px solid var(--border)',
+                                borderRadius: '12px',
+                                padding: '10px 16px 12px',
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                                overflow: 'visible',
+                            }}
+                        >
+                            {children}
+                        </div>
+                    )}
+
+                    {/* Bottom single-line keyboard shortcut hint */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            gap: '14px',
+                            fontSize: '12px',
+                            color: 'var(--muted-foreground)',
+                        }}
+                    >
+                        <span><kbd style={{ fontFamily: 'inherit', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: '#ffffff', color: 'var(--foreground)' }}>Space</kbd> Play/Pause</span>
+                        <span><kbd style={{ fontFamily: 'inherit', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: '#ffffff', color: 'var(--foreground)' }}>←</kbd> <kbd style={{ fontFamily: 'inherit', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: '#ffffff', color: 'var(--foreground)' }}>→</kbd> 5s</span>
+                        <span><kbd style={{ fontFamily: 'inherit', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: '#ffffff', color: 'var(--foreground)' }}>C</kbd> Comment</span>
+                        <span><kbd style={{ fontFamily: 'inherit', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: '#ffffff', color: 'var(--foreground)' }}>?</kbd> Shortcuts</span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div
@@ -273,212 +583,8 @@ const VideoPlayer = forwardRef(({ url, children, compact, playbackRate: external
             data-player-root
             className="flex-1 w-full h-full grid grid-rows-[minmax(0,1fr)_auto] bg-black select-none overflow-hidden group font-sans relative"
         >
-            {/* 1. Video Area */}
-            <div
-                className="relative w-full h-full min-h-0 overflow-hidden bg-black cursor-pointer"
-                onClick={handleVideoAreaClick}
-            >
-                {src ? (
-                    <>
-                        <video
-                            ref={ref}
-                            src={src}
-                            className="absolute inset-0 w-full h-full object-contain"
-                            controls={false}
-                            playsInline
-                            preload="auto"
-                            onTimeUpdate={(e) => {
-                                setCurrentTime(e.target.currentTime);
-                                onTimeUpdate(e.target.currentTime);
-                                if (onDurationChange && e.target.duration) onDurationChange(e.target.duration);
-                            }}
-                            onLoadedMetadata={(e) => {
-                                setDuration(e.target.duration);
-                                if (onDurationChange && e.target.duration) onDurationChange(e.target.duration);
-                            }}
-                            onPlay={() => {
-                                setIsPlaying(true);
-                                if (ref.current) ref.current.playbackRate = playbackRate;
-                            }}
-                            onPause={() => setIsPlaying(false)}
-                            onRateChange={(e) => { if (e.target.playbackRate !== playbackRate) setPlaybackRate(e.target.playbackRate); }}
-                        />
-                        {/* Play/Pause Overlay — subtle, no dimming */}
-                        {!isPlaying && (
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity z-10">
-                                <div className={`${compact ? 'p-3' : 'p-5'} rounded-full bg-black/50 text-white/80 backdrop-blur-sm`}>
-                                    <Play size={compact ? 28 : 48} fill="currentColor" className="ml-0.5" />
-                                </div>
-                            </div>
-                        )}
-                        {/* Double-tap skip indicator */}
-                        {doubleTapSide && (
-                            <div className={`absolute top-0 bottom-0 ${doubleTapSide === 'left' ? 'left-0 right-1/2' : 'left-1/2 right-0'} flex items-center justify-center pointer-events-none z-20`}>
-                                <div className="bg-white/20 rounded-full p-4 animate-ping-once">
-                                    {doubleTapSide === 'left' ? <RotateCcw size={32} className="text-white" /> : <RotateCw size={32} className="text-white" />}
-                                </div>
-                            </div>
-                        )}
-                        {/* Buffering spinner */}
-                        {isBuffering && isPlaying && !loadError && (
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-                                <div className="flex flex-col items-center gap-3">
-                                    <div className="w-12 h-12 border-4 border-white/30 border-t-white rounded-full animate-spin" />
-                                    <span className="text-white/70 text-sm">Loading...</span>
-                                </div>
-                            </div>
-                        )}
-                        {/* Error overlay with retry */}
-                        {loadError && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-20">
-                                <div className="flex flex-col items-center gap-3 px-6 text-center">
-                                    <span className="text-white text-sm">{loadError}</span>
-                                    {retryCountRef.current >= 3 && (
-                                        <button
-                                            onClick={() => {
-                                                retryCountRef.current = 0;
-                                                setLoadError(null);
-                                                if (ref?.current) {
-                                                    ref.current.load();
-                                                    ref.current.play().catch(() => {});
-                                                }
-                                            }}
-                                            className="px-4 py-2 min-h-[44px] bg-primary hover:bg-primary/90 text-primary-foreground text-sm rounded-lg transition-colors"
-                                        >
-                                            Retry
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </>
-                ) : (
-                    <div className="text-muted-foreground font-medium flex items-center justify-center h-full">
-                        Enter a Dropbox link to start
-                    </div>
-                )}
-            </div>
-
-            {/* 2. Control Area — mockup: bg #111, progress 3px, controls-row padding 8px 20px */}
-            <div
-                className="w-full z-20 flex flex-col relative flex-shrink-0"
-                style={{ background: '#111' }}
-            >
-                {/* A. Progress Bar — mockup: 3px, hover 5px */}
-                <div className="w-full">
-                    <div
-                        ref={progressBarRef}
-                        className="w-full relative cursor-pointer group/progress flex items-center"
-                        style={{ height: '3px', background: 'rgba(255,255,255,0.08)', transition: 'height 0.15s ease' }}
-                        onMouseDown={handleProgressMouseDown}
-                        onTouchStart={handleProgressTouchStart}
-                        onTouchMove={handleProgressTouchMove}
-                        onTouchEnd={handleProgressTouchEnd}
-                    >
-                        <div
-                            className="absolute h-full"
-                            style={{ width: `${progressPercent}%`, background: 'var(--primary)' }}
-                        ></div>
-                        <div
-                            className="absolute bg-white rounded-full shadow-md top-1/2 transition-transform duration-100 opacity-0 group-hover/progress:opacity-100"
-                            style={{ left: `${progressPercent}%`, transform: 'translate(-50%, -50%)', width: '11px', height: '11px' }}
-                        ></div>
-                    </div>
-                </div>
-
-                {/* B. Controls Row — mockup: padding 8px 20px, gap 16px, buttons 32px */}
-                <div className="w-full flex items-center" style={{ padding: compact ? '8px 8px' : '8px 20px', gap: compact ? '6px' : '16px' }}>
-
-                    {/* Left: Playback controls + Time */}
-                    <div className="flex items-center" style={{ gap: '6px' }}>
-                        {/* Play/Pause — mockup: play first, then skip buttons */}
-                        <button
-                            onClick={togglePlay}
-                            className="flex items-center justify-center shrink-0"
-                            title={isPlaying ? "Pause" : "Play"}
-                            style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'white', fontSize: '18px', cursor: 'pointer' }}
-                        >
-                            {isPlaying ? (
-                                <Pause size={18} fill="currentColor" strokeWidth={0} />
-                            ) : (
-                                <Play size={18} className="ml-0.5" fill="currentColor" strokeWidth={0} />
-                            )}
-                        </button>
-
-                        {/* Rewind 5s */}
-                        <button
-                            onClick={handleJumpBack}
-                            className={`${compact ? 'hidden' : 'flex'} items-center justify-center`} // compact: double-tap seeks instead
-                            title="Rewind 5s"
-                            style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
-                        >
-                            <RotateCcw size={16} strokeWidth={2} />
-                        </button>
-
-                        {/* Forward 5s */}
-                        <button
-                            onClick={handleJumpForward}
-                            className={`${compact ? 'hidden' : 'flex'} items-center justify-center`}
-                            title="Forward 5s"
-                            style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
-                        >
-                            <RotateCw size={16} strokeWidth={2} />
-                        </button>
-
-                        {/* Time display — mockup: JetBrains Mono, 12px */}
-                        <div className="select-none tabular-nums" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: 'rgba(255,255,255,0.35)', whiteSpace: 'nowrap', letterSpacing: '0.3px' }}>
-                            <span style={{ color: 'rgba(255,255,255,0.75)' }}>{formatTime(currentTime)}</span> / {formatTime(duration)}
-                        </div>
-                    </div>
-
-                    {/* Center: spacer or Timeline */}
-                    {!compact && children && (
-                        <div className="flex-1 min-w-0 mx-1 sm:mx-3">
-                            {children}
-                        </div>
-                    )}
-                    {(compact || !children) && <div className="flex-1" />}
-
-                    {/* Right: Speed, Volume, Fullscreen — mockup sizes */}
-                    <div className="flex items-center" style={{ gap: '6px' }}>
-                        {/* Speed — mockup: 12px, padding 4px 8px */}
-                        <div className="flex items-center">
-                            {[1.0, 1.5, 2.0].map((rate) => (
-                                <button
-                                    key={rate}
-                                    aria-label={`Playback speed ${rate}x`}
-                                    onClick={() => handleRateChange(rate)}
-                                    style={{ background: Math.abs(playbackRate - rate) < 0.1 ? 'rgba(255,255,255,0.12)' : 'none', color: Math.abs(playbackRate - rate) < 0.1 ? 'white' : 'rgba(255,255,255,0.25)', border: 'none', fontSize: '12px', fontWeight: 600, padding: compact ? '0 6px' : '4px 8px', minWidth: compact ? '44px' : undefined, minHeight: compact ? '44px' : undefined, borderRadius: '4px', cursor: 'pointer' }}
-                                >
-                                    {rate}x
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Volume — mockup: 32px button */}
-                        {!compact && (
-                            <button
-                                onClick={toggleMute}
-                                className="flex items-center justify-center"
-                                title={isMuted ? "Unmute" : "Mute"}
-                                style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
-                            >
-                                {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                            </button>
-                        )}
-
-                        {/* Fullscreen — mockup: 32px button */}
-                        <button
-                            onClick={toggleFullscreen}
-                            className="flex items-center justify-center"
-                            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-                            style={{ width: btnSize, height: btnSize, borderRadius: '6px', border: 'none', background: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer' }}
-                        >
-                            {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
-                        </button>
-                    </div>
-                </div>
-            </div>
+            {videoStage}
+            {controlArea}
         </div>
     );
 });

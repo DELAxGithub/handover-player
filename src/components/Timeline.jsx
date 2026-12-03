@@ -37,106 +37,198 @@ const Timeline = ({ duration, currentTime, comments, onSeek }) => {
 
     const [isHover, setIsHover] = useState(false);
 
+    const commentCount = comments ? comments.length : 0;
+
     return (
-        <div className="w-full relative select-none flex-shrink-0 py-2">
-            {/* Track */}
+        <div className="w-full relative select-none flex-shrink-0">
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', fontSize: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>Timeline Markers</span>
+                    <span style={{ color: 'var(--muted-foreground)' }}>
+                        {commentCount === 0 ? 'No comments yet' : commentCount === 1 ? '1 comment' : `${commentCount} comments`}
+                    </span>
+                </div>
+                <span style={{ color: 'var(--muted-foreground)' }}>
+                    {commentCount > 0 ? 'Click a marker to jump' : 'Click track to seek'}
+                </span>
+            </div>
+
+            {/* Track container */}
             <div
                 ref={trackRef}
-                className="relative w-full rounded-full cursor-pointer transition-all"
                 style={{
-                    height: isHover ? '10px' : '6px',
-                    backgroundColor: 'rgba(0,0,0,0.08)',
+                    position: 'relative',
+                    width: '100%',
+                    height: '28px',
+                    backgroundColor: '#f4f4f5',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '0 8px',
+                    cursor: 'pointer',
                 }}
                 onClick={handleClick}
                 onMouseMove={handleMouseMove}
                 onMouseEnter={() => setIsHover(true)}
                 onMouseLeave={() => { setIsHover(false); handleMouseLeave(); }}
             >
-                {/* Progress fill */}
                 <div
-                    className="absolute top-0 left-0 bottom-0 rounded-full pointer-events-none"
-                    style={{ width: `${progressPercent}%`, backgroundColor: 'var(--primary)', opacity: 0.85 }}
-                />
-                {/* Hover time preview */}
-                {hoverInfo && !tooltipMarker && (
+                    style={{
+                        position: 'relative',
+                        width: '100%',
+                        height: isHover ? '6px' : '4px',
+                        borderRadius: '9999px',
+                        backgroundColor: 'rgba(0,0,0,0.1)',
+                        transition: 'height 0.15s ease',
+                    }}
+                >
+                    {/* Progress fill */}
                     <div
-                        className="absolute -top-7 pointer-events-none z-40 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-300 whitespace-nowrap"
-                        style={{ left: hoverInfo.x, transform: 'translateX(-50%)' }}
-                    >
-                        {formatTime(hoverInfo.time)}
-                    </div>
-                )}
+                        className="pointer-events-none"
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            bottom: 0,
+                            borderRadius: '9999px',
+                            width: `${progressPercent}%`,
+                            backgroundColor: 'var(--primary)',
+                            opacity: 0.85,
+                        }}
+                    />
 
-                {/* Marker tooltip */}
-                {tooltipMarker && (
-                    <div
-                        className="absolute -top-8 pointer-events-none z-40 px-2 py-1 rounded bg-black/90 backdrop-blur-sm whitespace-nowrap flex items-center gap-1.5"
-                        style={{ left: `${tooltipMarker.x}%`, transform: 'translateX(-50%)' }}
-                    >
-                        <span className="text-[10px] font-mono text-primary">{formatTime(tooltipMarker.time)}</span>
-                        <span className="text-[10px] text-zinc-400">{tooltipMarker.name}</span>
-                    </div>
-                )}
-
-                {/* Comment markers — circle with white border */}
-                {comments && comments.map((comment) => {
-                    const ptimeVal = parseFloat(comment.ptime);
-                    if (isNaN(ptimeVal) || !safeDuration) return null;
-                    const leftPct = (ptimeVal / safeDuration) * 100;
-                    const color = getUserColor(comment.user_name);
-
-                    return (
+                    {/* Hover time preview */}
+                    {hoverInfo && !tooltipMarker && (
                         <div
-                            key={comment.id}
-                            className="absolute top-1/2 z-10 cursor-pointer hover:scale-125 transition-transform"
+                            className="pointer-events-none"
                             style={{
-                                left: `${leftPct}%`,
-                                transform: 'translateX(-50%) translateY(-50%)',
-                                width: 10,
-                                height: 10,
-                                backgroundColor: color.hex,
-                                borderRadius: '50%',
-                                border: '2px solid #ffffff',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                                position: 'absolute',
+                                top: '-30px',
+                                left: hoverInfo.x,
+                                transform: 'translateX(-50%)',
+                                zIndex: 40,
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                backgroundColor: 'rgba(24,24,27,0.9)',
+                                color: '#e4e4e7',
+                                fontSize: '11px',
+                                fontFamily: "'JetBrains Mono', monospace",
+                                whiteSpace: 'nowrap',
                             }}
-                            onMouseEnter={() => setTooltipMarker({
-                                x: leftPct,
-                                name: comment.user_name || 'Anonymous',
-                                time: ptimeVal,
-                            })}
-                            onMouseLeave={() => setTooltipMarker(null)}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onSeek(ptimeVal);
+                        >
+                            {formatTime(hoverInfo.time)}
+                        </div>
+                    )}
+
+                    {/* Marker tooltip */}
+                    {tooltipMarker && (
+                        <div
+                            className="pointer-events-none"
+                            style={{
+                                position: 'absolute',
+                                top: '-34px',
+                                left: `${Math.min(Math.max(tooltipMarker.x, 8), 92)}%`,
+                                transform: 'translateX(-50%)',
+                                zIndex: 40,
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                backgroundColor: 'rgba(24,24,27,0.94)',
+                                backdropFilter: 'blur(4px)',
+                                whiteSpace: 'nowrap',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                             }}
-                        />
-                    );
-                })}
+                        >
+                            <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#a5b4fc', fontWeight: 600 }}>
+                                {formatTime(tooltipMarker.time)}
+                            </span>
+                            <span style={{ fontSize: '11px', color: '#ffffff', fontWeight: 500 }}>{tooltipMarker.name}</span>
+                            {tooltipMarker.preview && (
+                                <span style={{ fontSize: '11px', color: '#a1a1aa' }}>· {tooltipMarker.preview}</span>
+                            )}
+                        </div>
+                    )}
 
-                {/* Playhead line */}
-                <div
-                    className="absolute top-0 bottom-0 w-[3px] z-20 pointer-events-none"
-                    style={{
-                        left: `${progressPercent}%`,
-                        transform: 'translateX(-50%)',
-                        backgroundColor: 'var(--primary)',
-                        boxShadow: '0 0 8px rgba(99,102,241,0.6)',
-                    }}
-                />
+                    {/* Comment markers */}
+                    {comments && comments.map((comment) => {
+                        const ptimeVal = parseFloat(comment.ptime);
+                        if (isNaN(ptimeVal) || !safeDuration) return null;
+                        const leftPct = (ptimeVal / safeDuration) * 100;
+                        const color = getUserColor(comment.user_name);
+                        const authorName = comment.user_name || 'Anonymous';
+                        const rawText = (comment.text || '').trim();
+                        const preview = rawText.length > 26 ? `${rawText.slice(0, 26)}…` : rawText;
 
-                {/* Playhead dot */}
-                <div
-                    className="absolute top-1/2 z-30 pointer-events-none rounded-full"
-                    style={{
-                        left: `${progressPercent}%`,
-                        transform: 'translate(-50%, -50%)',
-                        width: 14,
-                        height: 14,
-                        backgroundColor: '#ffffff',
-                        border: '2px solid var(--primary)',
-                        boxShadow: '0 2px 6px rgba(99,102,241,0.35)',
-                    }}
-                />
+                        return (
+                            <div
+                                key={comment.id}
+                                className="hover:scale-125 transition-transform"
+                                title={`${formatTime(ptimeVal)} ${authorName}`}
+                                style={{
+                                    position: 'absolute',
+                                    top: '50%',
+                                    left: `${leftPct}%`,
+                                    transform: 'translateX(-50%) translateY(-50%)',
+                                    zIndex: 10,
+                                    width: 12,
+                                    height: 12,
+                                    backgroundColor: color.hex,
+                                    borderRadius: '50%',
+                                    border: '2px solid #ffffff',
+                                    boxShadow: '0 1px 4px rgba(0,0,0,0.28)',
+                                    cursor: 'pointer',
+                                }}
+                                onMouseEnter={() => setTooltipMarker({
+                                    x: leftPct,
+                                    name: authorName,
+                                    time: ptimeVal,
+                                    preview,
+                                })}
+                                onMouseLeave={() => setTooltipMarker(null)}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSeek(ptimeVal);
+                                }}
+                            />
+                        );
+                    })}
+
+                    {/* Playhead line */}
+                    <div
+                        className="pointer-events-none"
+                        style={{
+                            position: 'absolute',
+                            top: '-3px',
+                            bottom: '-3px',
+                            width: '2px',
+                            left: `${progressPercent}%`,
+                            transform: 'translateX(-50%)',
+                            zIndex: 20,
+                            backgroundColor: 'var(--primary)',
+                        }}
+                    />
+
+                    {/* Playhead dot */}
+                    <div
+                        className="pointer-events-none"
+                        style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: `${progressPercent}%`,
+                            transform: 'translate(-50%, -50%)',
+                            zIndex: 30,
+                            width: 14,
+                            height: 14,
+                            borderRadius: '50%',
+                            backgroundColor: '#ffffff',
+                            border: '2px solid var(--primary)',
+                            boxShadow: '0 2px 6px rgba(99,102,241,0.35)',
+                        }}
+                    />
+                </div>
             </div>
         </div>
     );

@@ -527,7 +527,10 @@ function AppContent() {
             /* ===== DESKTOP: Side-by-side ===== */
             <div className="flex-1 flex overflow-hidden relative">
               {/* Video Area */}
-              <div className="flex-1 flex flex-col relative bg-[#000] min-w-0 transition-all duration-300">
+              <div
+                className="flex-1 flex flex-col relative min-w-0 transition-all duration-300"
+                style={{ backgroundColor: url ? '#f4f4f6' : 'var(--background)' }}
+              >
                 {/* Back to folder (desktop) */}
                 {folderId && (
                   <a href={`/?f=${folderId}`} className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 flex items-center gap-2 text-amber-600 text-sm font-bold flex-shrink-0 hover:bg-amber-500/20 transition-colors">
@@ -543,7 +546,10 @@ function AppContent() {
                     </button>
                   </div>
                 )}
-                <div className="flex-1 flex flex-col items-center justify-center overflow-hidden relative w-full h-full bg-[#000]">
+                <div
+                  className="flex-1 flex flex-col items-center justify-center overflow-hidden relative w-full h-full"
+                  style={{ backgroundColor: url ? '#f4f4f6' : 'var(--background)' }}
+                >
                   <div className="w-full h-full flex flex-col">
                     <div className="flex-1 min-h-0 w-full relative flex flex-col justify-center">
                       {url ? (
