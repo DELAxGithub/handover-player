@@ -1,4 +1,4 @@
-import { secToTimecode } from "./timecode";
+import { secToTimecode } from "./timecode.js";
 
 /**
  * @typedef {Object} Marker
@@ -93,6 +93,93 @@ export function exportPremiereXML(markers, ctx) {
     </markers>
   </sequence>
 </xmeml>`;
+}
+
+/**
+ * Format seconds as M:SS for readable folder exports
+ * @param {number|string} seconds
+ * @returns {string}
+ */
+const formatTimeMMSS = (seconds) => {
+    const num = Math.max(0, Number(seconds) || 0);
+    const m = Math.floor(num / 60);
+    const s = Math.floor(num % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+};
+
+/**
+ * Sanitize a string for safe filename usage
+ * @param {string} name
+ * @returns {string}
+ */
+export function sanitizeFilename(name) {
+    return (name || 'folder')
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, '_') || 'folder';
+}
+
+/**
+ * Generate UTF-8 BOM CSV summarizing all comments across a folder
+ * @param {string} folderTitle
+ * @param {Array<{id: string, title?: string}>} episodes
+ * @param {Record<string, Array>} commentsByProject
+ * @returns {string}
+ */
+export function exportFolderCSV(folderTitle, episodes, commentsByProject) {
+    const header = "Episode #,Episode Title,Time,Author,Comment,Created At";
+    const rows = [];
+    const esc = (v) => String(v ?? "").replace(/"/g, '""');
+
+    episodes.forEach((ep, index) => {
+        const epComments = commentsByProject[ep.id] || [];
+        epComments.forEach((c) => {
+            const epNum = `#${index + 1}`;
+            const epTitle = ep.title || 'Untitled';
+            const timeStr = formatTimeMMSS(c.ptime);
+            const author = c.user_name || 'Anonymous';
+            const text = c.text || c.body || '';
+            const createdAt = c.created_at || '';
+            rows.push(`"${esc(epNum)}","${esc(epTitle)}","${esc(timeStr)}","${esc(author)}","${esc(text)}","${esc(createdAt)}"`);
+        });
+    });
+
+    return "\uFEFF" + [header, ...rows].join("\n");
+}
+
+/**
+ * Generate readable Markdown report of all comments across a folder
+ * @param {string} folderTitle
+ * @param {Array<{id: string, title?: string}>} episodes
+ * @param {Record<string, Array>} commentsByProject
+ * @returns {string}
+ */
+export function exportFolderMarkdown(folderTitle, episodes, commentsByProject) {
+    const total = episodes.reduce((sum, ep) => sum + ((commentsByProject[ep.id] || []).length), 0);
+    const lines = [
+        `# ${folderTitle || 'Folder'} — Comments (${total})`,
+        '',
+    ];
+
+    episodes.forEach((ep, index) => {
+        const epComments = commentsByProject[ep.id] || [];
+        if (epComments.length === 0) return;
+
+        lines.push(`## #${index + 1} ${ep.title || 'Untitled'} (${epComments.length})`);
+        lines.push('');
+        epComments.forEach((c) => {
+            const timeStr = formatTimeMMSS(c.ptime);
+            const author = c.user_name || 'Anonymous';
+            const text = String(c.text || c.body || '').trim().replace(/\r?\n/g, ' / ');
+            lines.push(`- **${timeStr}** (${author}): ${text}`);
+        });
+        lines.push('');
+    });
+
+    if (total === 0) {
+        lines.push('_No comments yet._');
+    }
+
+    return lines.join("\n");
 }
 
 /**

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Plus, Play, Trash2, Copy, Check, FolderOpen, Video, Pencil, Loader2 } from 'lucide-react';
-import { getFolder, getFolderEpisodes, createEpisode, deleteEpisode, updateFolderTitle } from '../utils/folder';
+import { ArrowLeft, Plus, Play, Trash2, Copy, Check, FolderOpen, Video, Pencil, Loader2, Download, MessageSquare, FileText, FileSpreadsheet } from 'lucide-react';
+import { getFolder, getFolderEpisodes, getFolderComments, createEpisode, deleteEpisode, updateFolderTitle } from '../utils/folder';
+import { exportFolderCSV, exportFolderMarkdown, sanitizeFilename, downloadFile } from '../utils/exporters';
 import { useToast } from './Toast';
 import Button from './ui/Button';
 import Input from './ui/Input';
@@ -20,6 +21,7 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
   const toast = useToast();
   const [folder, setFolder] = useState(null);
   const [episodes, setEpisodes] = useState([]);
+  const [commentsByProject, setCommentsByProject] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [newUrl, setNewUrl] = useState('');
@@ -27,7 +29,9 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [copied, setCopied] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const titleInputRef = useRef(null);
+  const exportMenuRef = useRef(null);
 
   const fetchData = async () => {
     const [folderRes, episodesRes] = await Promise.all([
@@ -41,15 +45,39 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
       return;
     }
 
+    const eps = episodesRes.data || [];
     setFolder(folderRes.data);
     setTitleDraft(folderRes.data.title);
-    setEpisodes(episodesRes.data || []);
+    setEpisodes(eps);
+
+    if (eps.length > 0) {
+      const { data: folderComments } = await getFolderComments(eps.map(ep => ep.id));
+      const grouped = {};
+      (folderComments || []).forEach((c) => {
+        if (!grouped[c.project_uuid]) grouped[c.project_uuid] = [];
+        grouped[c.project_uuid].push(c);
+      });
+      setCommentsByProject(grouped);
+    } else {
+      setCommentsByProject({});
+    }
+
     setIsLoading(false);
   };
 
   useEffect(() => {
     if (folderId) fetchData();
   }, [folderId]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportOpen(false);
+      }
+    };
+    if (exportOpen) document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [exportOpen]);
 
   useEffect(() => {
     if (editingTitle && titleInputRef.current) {
@@ -108,6 +136,26 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
     });
   };
 
+  const totalComments = episodes.reduce(
+    (sum, ep) => sum + ((commentsByProject[ep.id] || []).length),
+    0
+  );
+
+  const handleBulkExport = (format) => {
+    if (totalComments === 0) return;
+    const stem = sanitizeFilename(folder?.title);
+    if (format === 'csv') {
+      const csv = exportFolderCSV(folder?.title, episodes, commentsByProject);
+      downloadFile(csv, `${stem}_comments.csv`, 'text/csv;charset=utf-8');
+      toast.success(`Exported ${totalComments} comments (CSV)`);
+    } else if (format === 'md') {
+      const md = exportFolderMarkdown(folder?.title, episodes, commentsByProject);
+      downloadFile(md, `${stem}_comments.md`, 'text/markdown;charset=utf-8');
+      toast.success(`Exported ${totalComments} comments (Markdown)`);
+    }
+    setExportOpen(false);
+  };
+
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center bg-background">
@@ -164,6 +212,67 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
             <Badge variant="secondary" className="font-mono text-xs shrink-0">
               {episodes.length} episodes
             </Badge>
+
+            {/* Bulk Export Comments */}
+            <div className="relative shrink-0" ref={exportMenuRef}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={totalComments === 0}
+                onClick={() => setExportOpen((o) => !o)}
+                aria-label="Export all comments"
+                title={totalComments === 0 ? 'No comments to export' : 'Export all folder comments'}
+                className="gap-1.5 font-semibold"
+                style={{ minHeight: '36px' }}
+              >
+                <Download size={15} />
+                <span className="hidden sm:inline">Export</span>
+                <span className="font-mono text-xs opacity-75">({totalComments})</span>
+              </Button>
+
+              {exportOpen && (
+                <div
+                  className="absolute right-0 top-full mt-2 z-50"
+                  style={{
+                    width: '240px',
+                    backgroundColor: 'var(--background)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '10px',
+                    boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
+                    padding: '6px',
+                  }}
+                >
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--muted-foreground)', padding: '6px 10px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    All folder comments ({totalComments})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleBulkExport('csv')}
+                    className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-muted transition-colors"
+                    style={{ border: 'none', background: 'none', cursor: 'pointer' }}
+                  >
+                    <FileSpreadsheet size={16} className="text-primary shrink-0" />
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--foreground)' }}>Summary CSV (.csv)</div>
+                      <div style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>Excel / Spreadsheet</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBulkExport('md')}
+                    className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-muted transition-colors"
+                    style={{ border: 'none', background: 'none', cursor: 'pointer' }}
+                  >
+                    <FileText size={16} className="text-primary shrink-0" />
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--foreground)' }}>Readable Report (.md)</div>
+                      <div style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>Grouped by episode</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -229,6 +338,15 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
 
                   {/* Actions */}
                   <div className="flex items-center gap-2 shrink-0">
+                    {(commentsByProject[ep.id] || []).length > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                        style={{ backgroundColor: 'rgba(99,102,241,0.1)', color: 'var(--primary)' }}
+                      >
+                        <MessageSquare size={12} />
+                        <span>{commentsByProject[ep.id].length}</span>
+                      </span>
+                    )}
                     <div className="p-2 text-primary opacity-0 group-hover:opacity-100 transition-opacity">
                       <Play size={16} fill="currentColor" />
                     </div>

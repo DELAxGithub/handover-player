@@ -60,6 +60,22 @@ export const getFolderEpisodes = async (folderId) => {
   return { data: data || [], error: null };
 };
 
+export const getFolderComments = async (episodeIds) => {
+  if (!episodeIds || episodeIds.length === 0) return { data: [], error: null };
+
+  const { data, error } = await supabase
+    .from('comments')
+    .select('*')
+    .in('project_uuid', episodeIds)
+    .order('ptime', { ascending: true });
+
+  if (error) {
+    console.error('Failed to fetch folder comments:', error);
+    return { data: [], error };
+  }
+  return { data: data || [], error: null };
+};
+
 export const createEpisode = async (folderId, url, title = null) => {
   const episodeTitle = title || extractFilename(url);
 
