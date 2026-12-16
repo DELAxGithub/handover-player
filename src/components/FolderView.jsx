@@ -176,7 +176,7 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--background)' }}>
       {/* Header */}
-      <div className="flex-shrink-0 px-4 py-4 sm:px-6 sm:py-5" style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'var(--card)' }}>
+      <div className="flex-shrink-0" style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', backgroundColor: 'var(--card)' }}>
         <div className="max-w-3xl mx-auto flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -215,27 +215,42 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
 
             {/* Bulk Export Comments */}
             <div className="relative shrink-0" ref={exportMenuRef}>
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 disabled={totalComments === 0}
                 onClick={() => setExportOpen((o) => !o)}
                 aria-label="Export all comments"
                 title={totalComments === 0 ? 'No comments to export' : 'Export all folder comments'}
-                className="gap-1.5 font-semibold"
-                style={{ minHeight: '36px' }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  minHeight: '36px',
+                  padding: '0 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--background)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: totalComments === 0 ? 'not-allowed' : 'pointer',
+                  opacity: totalComments === 0 ? 0.45 : 1,
+                }}
               >
                 <Download size={15} />
-                <span className="hidden sm:inline">Export</span>
-                <span className="font-mono text-xs opacity-75">({totalComments})</span>
-              </Button>
+                <span>Export</span>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', opacity: 0.75 }}>({totalComments})</span>
+              </button>
 
               {exportOpen && (
                 <div
-                  className="absolute right-0 top-full mt-2 z-50"
                   style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 8px)',
+                    zIndex: 50,
                     width: '240px',
+                    maxWidth: 'calc(100vw - 32px)',
                     backgroundColor: 'var(--background)',
                     border: '1px solid var(--border)',
                     borderRadius: '10px',
