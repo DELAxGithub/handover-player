@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Codex and other coding agents should use this file as the repository-specific working guide.
+Claude Code, Antigravity, and other coding agents should use this file as the repository-specific working guide.
 
 ## Project Notes
 
@@ -56,7 +56,7 @@ Require human approval before:
 
 Do not run destructive git or filesystem cleanup commands.
 
-## Good First Codex Tasks
+## Good First Agent Tasks
 
 - UI fixes that can be verified by lint/build and local browser checks.
 - Small component refactors.
