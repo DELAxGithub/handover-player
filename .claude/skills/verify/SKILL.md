@@ -25,7 +25,7 @@ npm run lint
 
 ALL PASS は、その変更が動く証拠にならない。`verify.mjs` に `step` を1つ足す。バグ修正なら、修正前のコードで FAIL することも確かめる。
 
-アプリが新しい種類のクエリを使うと、偽の Supabase が `unsupported` を返して `13-no-hidden-errors` が FAIL する。`fakeSupabase` に対応を足す。
+アプリが新しい種類のクエリを使うと、偽の Supabase が `unsupported` を返して `no-hidden-errors` が FAIL する。`fakeSupabase` に対応を足す。
 
 ## FAIL したとき
 
@@ -38,7 +38,7 @@ ALL PASS は、その変更が動く証拠にならない。`verify.mjs` に `st
 - 実際の Dropbox リンクの再生
 - 本物の Supabase の権限（RLS）とスキーマ、在席表示
 - iOS Safari
-- アプリが捕まえて `console.error` に出すだけのエラー（13 が見るのは未捕捉の例外と未対応クエリ）
+- アプリが捕まえて `console.error` に出すだけのエラー（`no-hidden-errors` が見るのは未捕捉の例外と未対応クエリ）
 - Premiere / Resolve への読み込み（書き出したファイルの中身だけを見ている）
 
 `npm run dev` に本物の環境変数を渡すと、ローカルでも本番 DB に書き込む。`docs/verify/first-user-qa-20261029/verify-all.sh` と `verify-final.sh` は本番に書き込み、行を削除する。どちらもユーザーの明示的な指示なしに使わない。
