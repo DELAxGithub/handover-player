@@ -301,7 +301,7 @@ const VideoPlayer = forwardRef(({ url, children, compact, playbackRate: external
                             onRateChange={(e) => { if (e.target.playbackRate !== playbackRate) setPlaybackRate(e.target.playbackRate); }}
                         />
                         {/* Play/Pause Overlay — subtle, no dimming */}
-                        {!isPlaying && (
+                        {!isPlaying && !loadError && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity z-10">
                                 <div className={`${compact ? 'p-3' : 'p-5'} rounded-full bg-black/50 text-white/80 backdrop-blur-sm`}>
                                     <Play size={compact ? 28 : 48} fill="currentColor" className="ml-0.5" />

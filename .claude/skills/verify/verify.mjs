@@ -271,6 +271,14 @@ try {
     await page.keyboard.press('Enter');
     await sees(page, 'No episodes yet');
     const folderUrl = page.url();
+    const gap = await page.evaluate(() => {
+      const input = document.querySelector('input[placeholder^="Paste a Dropbox URL"]');
+      const icon = input.closest('form').querySelector('svg').getBoundingClientRect();
+      return input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft) - icon.right;
+    });
+    assert.ok(gap >= 0, `icon overlaps the input text by ${-gap}px (Tailwind classes missing?)`);
+    const addColor = await page.$eval('form button[type="submit"]', (b) => getComputedStyle(b).backgroundColor);
+    assert.equal(addColor, 'rgb(99, 102, 241)', 'theme colors from tailwind.config.js are applied');
     for (const n of [1, 2]) {
       await page.locator('input[placeholder^="Paste a Dropbox URL"]').fill(`${VIDEO}?ep=${n}`);
       await page.keyboard.press('Enter');
@@ -299,7 +307,25 @@ try {
     assert.ok(m.scroll <= 375 && m.right <= 375 && m.bottom <= 667, `off screen: ${JSON.stringify(m)}`);
   });
 
-  await step(page, '11-no-hidden-errors', async () => {
+  await step(phone, '11-phone-folder-title-fits', async () => {
+    await phone.goto(`${BASE}/?f=${db.folders[0].id}`);
+    await phone.waitForSelector('h1');
+    const cut = await phone.$eval('h1', (h1) => {
+      const range = document.createRange();
+      range.selectNodeContents([...h1.childNodes].find((n) => n.textContent.includes('QA Folder')));
+      return Math.ceil(range.getBoundingClientRect().right - h1.getBoundingClientRect().right);
+    });
+    assert.ok(cut <= 0, `"QA Folder" is cut by ${cut}px`);
+  });
+
+  await step(page, '12-broken-video-shows-readable-error', async () => {
+    await page.goto(`${BASE}/?url=${encodeURIComponent(`${BASE}/missing.mp4`)}`);
+    const overlay = await page.waitForSelector('.bg-black\\/60');
+    assert.ok(await overlay.evaluate((el) => el.innerText.trim()), 'an error message is shown');
+    assert.equal(await overlay.evaluate((el) => el.parentElement.querySelectorAll('svg.lucide-play').length), 0, 'play button covers the message');
+  });
+
+  await step(page, '13-no-hidden-errors', async () => {
     const all = [...problems, ...unsupported];
     assert.equal(all.length, 0, all.join('\n'));
   });

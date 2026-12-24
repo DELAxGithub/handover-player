@@ -156,13 +156,13 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
                   className="text-xl font-bold text-foreground truncate cursor-pointer hover:text-primary transition-colors group flex items-center gap-2"
                   onClick={() => setEditingTitle(true)}
                 >
-                  {folder.title}
-                  <Pencil size={14} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <span className="truncate">{folder.title}</span>
+                  <Pencil size={14} className="shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                 </h1>
               )}
             </div>
 
-            <Badge variant="secondary" className="font-mono text-xs shrink-0">
+            <Badge variant="secondary" className="font-mono text-xs shrink-0 hidden sm:inline-flex">
               {episodes.length} episodes
             </Badge>
           </div>
