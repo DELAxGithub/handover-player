@@ -318,14 +318,40 @@ try {
     assert.ok(cut <= 0, `"QA Folder" is cut by ${cut}px`);
   });
 
-  await step(page, '12-broken-video-shows-readable-error', async () => {
+  const tablet = await openPage({ width: 820, height: 1180, isMobile: true, hasTouch: true });
+  await step(tablet, '12-touch-can-see-delete-buttons', async () => {
+    const isHidden = [];
+    const check = async (p, url, label, selector) => {
+      await p.goto(url);
+      await p.waitForSelector(selector);
+      const opacity = await p.$$eval(selector, (els) => els.map((el) => getComputedStyle(el).opacity));
+      if (opacity.some((o) => o !== '1')) isHidden.push(label);
+      await p.screenshot({ path: path.join(shots, `12-${label.replaceAll(' ', '-')}.png`) });
+    };
+    await check(phone, reviewUrl, 'phone comment', 'button[title="Delete"]');
+    const size = await phone.$eval('button[title="Delete"]', (b) => b.getBoundingClientRect().height);
+    assert.ok(size >= 44, `comment delete is only ${size}px tall`);
+    await check(phone, BASE, 'phone history', 'button[title="Remove from history"]');
+    await check(tablet, `${BASE}/?f=${db.folders[0].id}`, 'tablet episode', 'button[title="Delete"]');
+    assert.deepEqual(isHidden, [], 'tappable but invisible');
+    // With a mouse they still appear only on hover.
+    await page.goto(BASE);
+    const row = await page.waitForSelector('a.group');
+    const opacity = () => row.$eval('button', (b) => getComputedStyle(b).opacity);
+    await page.mouse.move(0, 0);
+    await until('hidden without hover', async () => (await opacity()) === '0');
+    await row.hover();
+    await until('shown on hover', async () => (await opacity()) === '1');
+  });
+
+  await step(page, '13-broken-video-shows-readable-error', async () => {
     await page.goto(`${BASE}/?url=${encodeURIComponent(`${BASE}/missing.mp4`)}`);
     const overlay = await page.waitForSelector('.bg-black\\/60');
     assert.ok(await overlay.evaluate((el) => el.innerText.trim()), 'an error message is shown');
     assert.equal(await overlay.evaluate((el) => el.parentElement.querySelectorAll('svg.lucide-play').length), 0, 'play button covers the message');
   });
 
-  await step(page, '13-no-hidden-errors', async () => {
+  await step(page, '14-no-hidden-errors', async () => {
     const all = [...problems, ...unsupported];
     assert.equal(all.length, 0, all.join('\n'));
   });

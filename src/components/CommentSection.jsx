@@ -228,7 +228,7 @@ const CommentSection = ({ projectId, currentTime, onSeek, externalComments, isLo
                                                         onDeleteComment(comment.id);
                                                     }
                                                 }}
-                                                className="opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive p-0.5 rounded shrink-0"
+                                                className="[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive p-0.5 pointer-coarse:p-4 pointer-coarse:-m-3.5 rounded shrink-0"
                                                 style={{ color: 'var(--muted-foreground-subtle)' }}
                                                 title="Delete"
                                             >

@@ -34,7 +34,7 @@ const ProjectRow = ({ project, onDelete }) => (
         </div>
         <button
             onClick={(e) => onDelete(e, project.id)}
-            className="opacity-0 group-hover:opacity-100 transition-opacity"
+            className="[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 transition-opacity"
             style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', background: 'none', color: '#aaa', fontSize: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', letterSpacing: '2px' }}
             title="Remove from history"
         >···</button>
@@ -60,7 +60,7 @@ const FolderRow = ({ folder, onDelete }) => (
         </div>
         <button
             onClick={(e) => onDelete(e, folder.id)}
-            className="opacity-0 group-hover:opacity-100 transition-opacity"
+            className="[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 transition-opacity"
             style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', background: 'none', color: '#aaa', fontSize: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', letterSpacing: '2px' }}
             title="Remove from history"
         >···</button>

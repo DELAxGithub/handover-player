@@ -367,7 +367,7 @@ const FolderView = ({ folderId, onSelectEpisode, onBack }) => {
                     </div>
                     <button
                       onClick={(e) => handleDeleteEpisode(e, ep.id)}
-                      className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors sm:opacity-0 sm:group-hover:opacity-100"
+                      className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100"
                       title="Delete"
                     >
                       <Trash2 size={14} />
