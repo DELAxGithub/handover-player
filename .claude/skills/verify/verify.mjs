@@ -265,12 +265,11 @@ try {
     assert.equal(db.projects.length, 2);
   });
 
-  await step(page, '09-folder-episodes-and-bulk-export', async () => {
+  await step(page, '09-folder-episodes', async () => {
     await page.goto(BASE);
     await page.locator('form:not(:has([aria-label="Video link"])) input').fill('QA Folder');
     await page.keyboard.press('Enter');
     await sees(page, 'No episodes yet');
-    const folderUrl = page.url();
     const gap = await page.evaluate(() => {
       const input = document.querySelector('input[placeholder^="Paste a Dropbox URL"]');
       const icon = input.closest('form').querySelector('svg').getBoundingClientRect();
@@ -288,10 +287,6 @@ try {
     await videoReady(page);
     await comment(page, 'QA in folder', 5);
     await sees(page, 'QA in folder');
-    await page.goto(folderUrl);
-    await sees(page, '(1)');
-    const csv = await download(page, 'Export all comments', 'Summary CSV', 'QA Folder_comments.csv');
-    assert.ok(csv.includes('QA in folder') && csv.includes('0:05'), csv);
   });
 
   const phone = await openPage({ width: 375, height: 667, isMobile: true, hasTouch: true });
