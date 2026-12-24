@@ -302,7 +302,7 @@ const VideoPlayer = forwardRef(({ url, children, compact, playbackRate: external
                         onRateChange={(e) => { if (e.target.playbackRate !== playbackRate) setPlaybackRate(e.target.playbackRate); }}
                     />
                     {/* Play/Pause Overlay — centered on video frame */}
-                    {!isPlaying && (
+                    {!isPlaying && !loadError && (
                         <div
                             style={{
                                 position: 'absolute',
